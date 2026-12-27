@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Set reproducible package timestamp
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+
+      - name: Validate manifest.json
+        run: node -e 'const fs = require("node:fs"); const m = JSON.parse(fs.readFileSync("manifest.json", "utf8")); if (!Array.isArray(m)) process.exit(1);'
+
+      - name: Run Node.js tests
+        shell: bash
+        run: |
+          shopt -s nullglob
+          test_files=(scripts/*.test.mjs plugins/*/tests/*.test.mjs)
+          node --test "${test_files[@]}"
+
+      - name: Run .NET tests
+        env:
+          VSTEST_ARTIFACTS_DIRECTORY: ${{ runner.temp }}/TestResults
+        run: dotnet test JellyfinPlugins.sln --configuration Release --nologo
+
+      - name: Package plugins twice and prove deterministic output
+        shell: bash
+        run: |
+          shopt -s nullglob
+          first_run="$(mktemp -d)"
+          for build_yaml in plugins/*/build.yaml; do
+            plugin_dir="$(dirname "$build_yaml")"
+            ./scripts/package-plugin.sh "$plugin_dir"
+            version="$(node --input-type=module -e 'import { loadBuildYaml } from "./scripts/build-yaml.mjs"; console.log((await loadBuildYaml(process.argv[1])).version)' "$build_yaml")"
+            slug="$(basename "$plugin_dir")"
+            archive="${slug}_${version}.zip"
+            cp "dist/$archive" "dist/$archive.md5" "dist/$archive.sha256" "$first_run/"
+            ./scripts/package-plugin.sh "$plugin_dir"
+            cmp "$first_run/$archive" "dist/$archive"
+            cmp "$first_run/$archive.md5" "dist/$archive.md5"
+            cmp "$first_run/$archive.sha256" "dist/$archive.sha256"
+            echo "Verified byte-identical package: $archive"
+          done
+
+      - name: Upload plugin build artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugin-packages
+          path: |
+            dist/*.zip
+            dist/*.zip.md5
+            dist/*.zip.sha256
+          if-no-files-found: error

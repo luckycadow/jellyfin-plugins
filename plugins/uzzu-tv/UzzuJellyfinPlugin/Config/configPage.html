@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Uzzu TV Configuration</title>
+</head>
+<body>
+    <div id="uzzuConfigPage"
+         data-role="page"
+         class="page type-interior pluginConfigurationPage"
+         data-controller="__plugin/Uzzu-TV.js">
+        <div data-role="content">
+            <div class="content-primary">
+                <form id="uzzuConfigForm">
+                    <div class="verticalSection">
+                        <h2 class="sectionTitle">Uzzu TV</h2>
+                        <p>Enter your uzzu.tv account credentials and click <strong>Save</strong>. The plugin will automatically register the Uzzu TV tuner and guide provider with Jellyfin.</p>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel" for="Email">Email</label>
+                        <input is="emby-input" type="email" id="Email" name="Email" required autocomplete="username">
+                        <div class="fieldDescription">Your uzzu.tv account email.</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel" for="Password">Password</label>
+                        <input is="emby-input" type="password" id="Password" name="Password" required autocomplete="current-password">
+                        <div class="fieldDescription">Stored in Jellyfin's plugin configuration. Never share your configuration file.</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel" for="BaseUrl">Base URL</label>
+                        <input is="emby-input" type="url" id="BaseUrl" name="BaseUrl" value="https://uzzu.tv/beta/" required>
+                        <div class="fieldDescription">Leave this unchanged unless uzzu.tv provides a different beta site URL.</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel" for="CacheHours">Cache hours</label>
+                        <input is="emby-input" type="number" id="CacheHours" name="CacheHours" value="6" min="1" max="24" required>
+                        <div class="fieldDescription">How long channel and guide responses remain cached (1–24 hours).</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel" for="TunerCount">Simultaneous stream limit</label>
+                        <input is="emby-input" type="number" id="TunerCount" name="TunerCount" value="0" min="0" max="100" required>
+                        <div class="fieldDescription">Maximum concurrent Jellyfin streams for this account. Use 0 for no plugin-side limit.</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel" for="HideUnmappedChannels">Hide channels without EPG data</label>
+                        <select is="emby-select" id="HideUnmappedChannels" name="HideUnmappedChannels">
+                            <option value="false">No — show all playable channels</option>
+                            <option value="true">Yes — show only channels with guide data</option>
+                        </select>
+                        <div class="fieldDescription">Hide channels from the playlist that don't match any guide channel. Reduces clutter in the Live TV guide.</div>
+                    </div>
+
+                    <button is="emby-button" type="submit" class="raised button-submit block">
+                        <span>Save</span>
+                    </button>
+                </form>
+
+                <div id="uzzuSaveResult" style="margin-top: 1em; display: none;"></div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,11 @@
+[
+  {
+    "guid": "0fefac4e-f8fa-4970-99db-7532f1ca99c0",
+    "name": "Uzzu-TV",
+    "description": "Native Live TV tuner host and EPG guide provider for uzzu.tv. Authenticates with your account to supply channel listings, electronic program guide data, HLS playback, and Live TV recording.",
+    "overview": "Uzzu TV Live TV tuner and EPG guide provider for Jellyfin.",
+    "owner": "luckycadow",
+    "category": "Live TV",
+    "versions": []
+  }
+]

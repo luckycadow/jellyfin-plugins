@@ -1,0 +1,185 @@
+name: Release plugin
+
+# Releases are tag-driven so build.yaml remains the single version source.
+# Configure required reviewers on the "release" GitHub Environment before the
+# first tag. The publish job then waits for human approval before using write
+# permissions, publishing assets, or updating the public manifest.
+on:
+  push:
+    tags:
+      - "uzzu-tv-v*.*.*.*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-manifest
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout tagged source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Validate tag, plugin version, and source branch
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          PLUGIN_SLUG="uzzu-tv"
+          PLUGIN_VERSION="${TAG#uzzu-tv-v}"
+          BUILD_YAML="plugins/${PLUGIN_SLUG}/build.yaml"
+          if [[ "$TAG" != "${PLUGIN_SLUG}-v${PLUGIN_VERSION}" || ! "$PLUGIN_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Error: tag must be ${PLUGIN_SLUG}-v followed by a four-part numeric version." >&2
+            exit 1
+          fi
+          if [[ ! -f "$BUILD_YAML" ]]; then
+            echo "Error: plugin build.yaml not found at $BUILD_YAML" >&2
+            exit 1
+          fi
+          YAML_VERSION="$(node --input-type=module -e '
+            import { loadBuildYaml } from "./scripts/build-yaml.mjs";
+            console.log((await loadBuildYaml(process.argv[1])).version ?? "");
+          ' "$BUILD_YAML")"
+          if [[ "$PLUGIN_VERSION" != "$YAML_VERSION" ]]; then
+            echo "Error: tag version '$PLUGIN_VERSION' does not match $BUILD_YAML version '$YAML_VERSION'." >&2
+            exit 1
+          fi
+          git fetch origin main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "Error: release tags must point to a commit on main." >&2
+            exit 1
+          fi
+          {
+            echo "PLUGIN_SLUG=$PLUGIN_SLUG"
+            echo "PLUGIN_VERSION=$PLUGIN_VERSION"
+            echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct HEAD)"
+          } >> "$GITHUB_ENV"
+
+      - name: Run tests
+        env:
+          VSTEST_ARTIFACTS_DIRECTORY: ${{ runner.temp }}/TestResults
+        shell: bash
+        run: |
+          shopt -s nullglob
+          test_files=(scripts/*.test.mjs plugins/*/tests/*.test.mjs)
+          node --test "${test_files[@]}"
+          dotnet test JellyfinPlugins.sln --configuration Release --nologo
+
+      - name: Build deterministic package and release notes
+        env:
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          ./scripts/package-plugin.sh "plugins/${PLUGIN_SLUG}" "${PLUGIN_VERSION}"
+          cp "plugins/${PLUGIN_SLUG}/build.yaml" dist/build.yaml
+          node scripts/release-notes.mjs \
+            --build-yaml dist/build.yaml \
+            --version "${PLUGIN_VERSION}" \
+            --repository "${REPOSITORY}" \
+            --output dist/release-notes.md
+
+      - name: Upload release candidate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ github.ref_name }}
+          path: |
+            dist/*.zip
+            dist/*.zip.md5
+            dist/*.zip.sha256
+            dist/build.yaml
+            dist/release-notes.md
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout tagged source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Download verified build artifact
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: release-${{ github.ref_name }}
+          path: dist
+
+      - name: Publish or resume GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PLUGIN_VERSION="${GITHUB_REF_NAME#uzzu-tv-v}"
+          ./scripts/publish-release.sh uzzu-tv "$PLUGIN_VERSION"
+
+      - name: Update and push manifest.json
+        env:
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          PLUGIN_SLUG="uzzu-tv"
+          PLUGIN_VERSION="${GITHUB_REF_NAME#uzzu-tv-v}"
+          TAG="${PLUGIN_SLUG}-v${PLUGIN_VERSION}"
+          ZIP_NAME="${PLUGIN_SLUG}_${PLUGIN_VERSION}.zip"
+          CHECKSUM="$(cat "dist/${ZIP_NAME}.md5")"
+          TIMESTAMP="$(python3 -c 'import json, sys, zipfile; print(json.loads(zipfile.ZipFile(sys.argv[1]).read("meta.json"))["timestamp"])' "dist/${ZIP_NAME}")"
+          SOURCE_URL="https://github.com/${REPOSITORY}/releases/download/${TAG}/${ZIP_NAME}"
+
+          git fetch origin main:refs/remotes/origin/main
+          git merge --ff-only origin/main
+          node scripts/update-manifest.mjs \
+            --manifest manifest.json \
+            --build-yaml dist/build.yaml \
+            --version "${PLUGIN_VERSION}" \
+            --source-url "${SOURCE_URL}" \
+            --checksum "${CHECKSUM}" \
+            --timestamp "${TIMESTAMP}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manifest.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(manifest): add ${PLUGIN_SLUG} ${PLUGIN_VERSION}"
+            git push origin HEAD:main
+          else
+            echo "Manifest already contains this exact release; nothing to commit."
+          fi
+
+      - name: Verify published manifest and downloadable package
+        env:
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          PLUGIN_SLUG="uzzu-tv"
+          PLUGIN_VERSION="${GITHUB_REF_NAME#uzzu-tv-v}"
+          TAG="${PLUGIN_SLUG}-v${PLUGIN_VERSION}"
+          ZIP_NAME="${PLUGIN_SLUG}_${PLUGIN_VERSION}.zip"
+          SOURCE_URL="https://github.com/${REPOSITORY}/releases/download/${TAG}/${ZIP_NAME}"
+          export METADATA_JSON="$(node --input-type=module -e '
+            import { loadBuildYaml } from "./scripts/build-yaml.mjs";
+            console.log(JSON.stringify(await loadBuildYaml(process.argv[1])));
+          ' dist/build.yaml)"
+          python3 scripts/verify-release.py \
+            --manifest-url "https://raw.githubusercontent.com/${REPOSITORY}/main/manifest.json" \
+            --source-url "${SOURCE_URL}" \
+            --version "${PLUGIN_VERSION}" \
+            --expected-md5 "$(cat "dist/${ZIP_NAME}.md5")" \
+            --expected-sha256 "$(awk '{print $1}' "dist/${ZIP_NAME}.sha256")"

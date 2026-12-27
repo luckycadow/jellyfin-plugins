@@ -1,0 +1,46 @@
+{
+  "data": [
+    {
+      "id": 9101,
+      "ref": "91001",
+      "league": "TEST",
+      "season": "2030",
+      "status": "live",
+      "phase": "Q2",
+      "starts_at": "2030-01-06T18:00:00+00:00",
+      "venue": "Example Stadium",
+      "home": {"name": "Example City Home", "logo": "?api=img&h=000000000000000000000101", "score": 10},
+      "away": {"name": "Example Town Away", "logo": "?api=img&h=000000000000000000000102", "score": 20},
+      "is_streamable": true,
+      "stream_status": "live",
+      "play": "/api/website/games/9101/play",
+      "has_replay": false,
+      "replay_available": false,
+      "feeds": [
+        {"key": "home", "stream_status": "live", "play": "/api/website/games/9101/play"},
+        {"key": "away", "stream_status": "live", "play": "/api/website/games/9101/play?feed=away"}
+      ]
+    },
+    {
+      "id": 9102,
+      "ref": "91002",
+      "league": "TEST",
+      "season": "2030",
+      "status": "scheduled",
+      "phase": "NS",
+      "starts_at": "2030-01-06T20:00:00+00:00",
+      "venue": null,
+      "home": {"name": "Example Harbor Home", "logo": "?api=img&h=000000000000000000000103", "score": null},
+      "away": {"name": "Example Valley Away", "logo": "?api=img&h=000000000000000000000104", "score": null},
+      "is_streamable": true,
+      "stream_status": "live",
+      "play": "/api/website/games/9102/play",
+      "has_replay": false,
+      "replay_available": false,
+      "feeds": [
+        {"key": "home", "stream_status": "live", "play": "/api/website/games/9102/play"},
+        {"key": "away", "stream_status": "live", "play": "/api/website/games/9102/play?feed=away"}
+      ]
+    }
+  ]
+}

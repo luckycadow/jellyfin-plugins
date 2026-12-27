@@ -1,0 +1,29 @@
+name: Bug report
+description: Report a reproducible plugin problem with sensitive data removed
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Redaction warning:** Never include uzzu.tv credentials, cookies, personal playlist/stream URLs, tokens, or full logs. Share only short, redacted excerpts. Suspected vulnerabilities must be reported privately using the instructions in SECURITY.md.
+  - type: input
+    id: versions
+    attributes:
+      label: Jellyfin and plugin versions
+      placeholder: "Jellyfin 12.x.x; Uzzu-TV x.x.x.x"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Describe what you did, what you expected, and what happened.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant redacted log excerpt
+      description: Optional. Remove all credentials, URLs, cookies, tokens, and personal information.
+      render: text

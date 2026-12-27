@@ -1,0 +1,19 @@
+name: "Uzzu-TV"
+guid: "0fefac4e-f8fa-4970-99db-7532f1ca99c0"
+version: "1.2.0.0"
+targetAbi: "12.0.0.0"
+framework: "net10.0"
+owner: "luckycadow"
+overview: "Uzzu TV Live TV tuner and EPG guide provider for Jellyfin."
+description: |
+  Native Live TV tuner host and EPG guide provider for uzzu.tv.
+  Authenticates with your account to supply channel listings, electronic program
+  guide data, HLS playback, and Live TV recording through Jellyfin.
+category: "Live TV"
+project: "UzzuJellyfinPlugin/UzzuJellyfinPlugin.csproj"
+artifacts:
+  - "UzzuJellyfinPlugin.dll"
+changelog: |
+  1.2.0.0: First public release with a native Live TV tuner and guide provider, automatic channel mapping, shared channel catalog, and uzzu.tv-only HTTPS configuration.
+  1.1.0.0: Native Live TV tuner and guide provider with instant tune-in via cached streams, throttled background refresh, startup warm-up, shared channel catalog, hardened empty-EPG/session-refresh handling across scheduled guide refreshes, and warning-free .NET 10 builds.
+  1.0.0.0: Initial release with cookie-backed login, channel listings, EPG, caching, and dashboard configuration.
