@@ -22,11 +22,6 @@ public class PluginConfiguration : BasePluginConfiguration
     public string Password { get; set; } = string.Empty;
 
     /// <summary>
-    /// Gets or sets the base URL for the uzzu.tv beta site.
-    /// </summary>
-    public string BaseUrl { get; set; } = "https://uzzu.tv/beta/";
-
-    /// <summary>
     /// Gets or sets the cache duration in hours for EPG data.
     /// </summary>
     public int CacheHours { get; set; } = 6;

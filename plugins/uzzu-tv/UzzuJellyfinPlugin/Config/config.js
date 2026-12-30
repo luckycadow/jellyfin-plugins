@@ -12,7 +12,6 @@ const uzzuConfigurationPage = {
             const config = await ApiClient.getPluginConfiguration(this.pluginId);
             view.querySelector("#Email").value = config.Email || "";
             view.querySelector("#Password").value = config.Password || "";
-            view.querySelector("#BaseUrl").value = config.BaseUrl || "https://uzzu.tv/beta/";
             view.querySelector("#CacheHours").value = config.CacheHours || 6;
             view.querySelector("#TunerCount").value = config.TunerCount || 0;
             view.querySelector("#HideUnmappedChannels").value = config.HideUnmappedChannels !== false ? "true" : "false";
@@ -46,7 +45,6 @@ const uzzuConfigurationPage = {
             await ApiClient.updatePluginConfiguration(this.pluginId, {
                 Email: view.querySelector("#Email").value.trim(),
                 Password: view.querySelector("#Password").value,
-                BaseUrl: view.querySelector("#BaseUrl").value.trim(),
                 CacheHours: parseInt(view.querySelector("#CacheHours").value, 10) || 6,
                 TunerCount: Math.max(0, parseInt(view.querySelector("#TunerCount").value, 10) || 0),
                 HideUnmappedChannels: view.querySelector("#HideUnmappedChannels").value !== "false"

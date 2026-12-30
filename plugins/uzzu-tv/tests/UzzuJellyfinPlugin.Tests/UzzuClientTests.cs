@@ -21,31 +21,6 @@ public sealed class UzzuClientTests
         """;
     private const string LoginForm = "<input name='login_attempt_id' value='attempt-123'>";
 
-    [Theory]
-    [InlineData("https://uzzu.tv")]
-    [InlineData("https://www.uzzu.tv/")]
-    public void ConfigureAcceptsOfficialUzzuTvHttpsHosts(string baseUrl)
-    {
-        using var httpClient = new HttpClient();
-        var client = new UzzuClient(httpClient, httpClient, NullLogger<UzzuClient>.Instance);
-
-        client.Configure("person@example.test", "not-a-real-password", baseUrl);
-    }
-
-    [Theory]
-    [InlineData("https://example.com")]
-    [InlineData("https://uzzu.tv.evil.example")]
-    [InlineData("http://uzzu.tv")]
-    public void ConfigureRejectsUnofficialOrInsecureBaseUrls(string baseUrl)
-    {
-        using var httpClient = new HttpClient();
-        var client = new UzzuClient(httpClient, httpClient, NullLogger<UzzuClient>.Instance);
-
-        var error = Assert.Throws<ArgumentException>(
-            () => client.Configure("person@example.test", "not-a-real-password", baseUrl));
-        Assert.Equal("baseUrl", error.ParamName);
-    }
-
     [Fact]
     public async Task GetChannelsAsyncAuthenticatesAndParsesChannels()
     {
@@ -56,7 +31,7 @@ public sealed class UzzuClientTests
             Json(ChannelsJson));
         using var httpClient = new HttpClient(handler);
         var client = new UzzuClient(httpClient, httpClient, NullLogger<UzzuClient>.Instance);
-        client.Configure("person@example.test", "not-a-real-password", "https://uzzu.tv/beta/");
+        client.Configure("person@example.test", "not-a-real-password");
 
         var channels = await client.GetChannelsAsync(CancellationToken.None);
 
@@ -85,7 +60,7 @@ public sealed class UzzuClientTests
             Json(epgJson));
         using var httpClient = new HttpClient(handler);
         var client = new UzzuClient(httpClient, httpClient, NullLogger<UzzuClient>.Instance);
-        client.Configure("person@example.test", "not-a-real-password", "https://uzzu.tv/beta/");
+        client.Configure("person@example.test", "not-a-real-password");
 
         var response = await client.GetEpgAsync(
             new DateTime(2026, 12, 6, 0, 0, 0, DateTimeKind.Utc),
@@ -121,7 +96,7 @@ public sealed class UzzuClientTests
             });
         using var httpClient = new HttpClient(handler);
         var client = new UzzuClient(httpClient, httpClient, NullLogger<UzzuClient>.Instance);
-        client.Configure("person@example.test", "not-a-real-password", "https://uzzu.tv/beta/");
+        client.Configure("person@example.test", "not-a-real-password");
 
         var channels = await client.GetPlayableChannelsAsync(CancellationToken.None);
 
@@ -160,7 +135,7 @@ public sealed class UzzuClientTests
             Html("<form class='am-login-form-form'>Invalid username or password</form>"));
         using var httpClient = new HttpClient(handler);
         var client = new UzzuClient(httpClient, httpClient, NullLogger<UzzuClient>.Instance);
-        client.Configure("person@example.test", "wrong-password", "https://uzzu.tv/beta/");
+        client.Configure("person@example.test", "wrong-password");
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => client.GetChannelsAsync(CancellationToken.None));
         Assert.Contains("login failed", exception.Message, StringComparison.OrdinalIgnoreCase);
@@ -174,7 +149,7 @@ public sealed class UzzuClientTests
         var handler = new StubHttpMessageHandler(Html(LoginForm), Redirect(status, location), Json(ChannelsJson), Json(ChannelsJson));
         using var httpClient = new HttpClient(handler);
         var client = new UzzuClient(httpClient, httpClient, NullLogger<UzzuClient>.Instance);
-        client.Configure("person@example.test", "test-password", "https://uzzu.tv/beta/");
+        client.Configure("person@example.test", "test-password");
 
         Assert.Single(await client.GetChannelsAsync(CancellationToken.None));
         Assert.Equal(
@@ -193,7 +168,7 @@ public sealed class UzzuClientTests
             Json(ChannelsJson));
         using var httpClient = new HttpClient(handler);
         var client = new UzzuClient(httpClient, httpClient, NullLogger<UzzuClient>.Instance);
-        client.Configure("person@example.test", "test-password", "https://uzzu.tv/beta/");
+        client.Configure("person@example.test", "test-password");
 
         Assert.Single(await client.GetChannelsAsync(CancellationToken.None));
         Assert.Equal(
@@ -211,7 +186,7 @@ public sealed class UzzuClientTests
             new HttpResponseMessage(status));
         using var httpClient = new HttpClient(handler);
         var client = new UzzuClient(httpClient, httpClient, NullLogger<UzzuClient>.Instance);
-        client.Configure("person@example.test", "test-password", "https://uzzu.tv/beta/");
+        client.Configure("person@example.test", "test-password");
 
         var error = await Assert.ThrowsAsync<HttpRequestException>(() => client.GetChannelsAsync(CancellationToken.None));
         Assert.Equal(status, error.StatusCode);
@@ -228,7 +203,7 @@ public sealed class UzzuClientTests
         var handler = new StubHttpMessageHandler(Html(LoginForm), new HttpResponseMessage(status));
         using var httpClient = new HttpClient(handler);
         var client = new UzzuClient(httpClient, httpClient, NullLogger<UzzuClient>.Instance);
-        client.Configure("person@example.test", "test-password", "https://uzzu.tv/beta/");
+        client.Configure("person@example.test", "test-password");
 
         var error = await Assert.ThrowsAsync<HttpRequestException>(() => client.GetChannelsAsync(CancellationToken.None));
         Assert.Equal(status, error.StatusCode);
@@ -249,7 +224,7 @@ public sealed class UzzuClientTests
             Json(ChannelsJson));
         using var httpClient = new HttpClient(handler);
         var client = new UzzuClient(httpClient, httpClient, NullLogger<UzzuClient>.Instance);
-        client.Configure("person@example.test", "test-password", "https://uzzu.tv/beta/");
+        client.Configure("person@example.test", "test-password");
 
         Assert.Single(await client.GetChannelsAsync(CancellationToken.None));
         // Login page GET, POST, validation, and channels fetch.
@@ -264,7 +239,7 @@ public sealed class UzzuClientTests
             Redirect(HttpStatusCode.MovedPermanently, "http://uzzu.tv/beta/?api=channels"));
         using var httpClient = new HttpClient(handler);
         var client = new UzzuClient(httpClient, httpClient, NullLogger<UzzuClient>.Instance);
-        client.Configure("person@example.test", "test-password", "https://uzzu.tv/beta/");
+        client.Configure("person@example.test", "test-password");
 
         var error = await Assert.ThrowsAsync<HttpRequestException>(() => client.GetChannelsAsync(CancellationToken.None));
         Assert.Equal(HttpStatusCode.MovedPermanently, error.StatusCode);

@@ -153,7 +153,7 @@ public sealed partial class UzzuTunerHost : ITunerHost, IConfigurableTunerHost
         catch (OperationCanceledException ex) when (timeoutSource.IsCancellationRequested)
         {
             throw new InvalidOperationException(
-                "Timed out while contacting uzzu.tv. Check the server network connectivity and the configured base URL.",
+                "Timed out while contacting uzzu.tv. Check the server network connectivity.",
                 ex);
         }
         if ((_channels?.Count ?? 0) == 0)
@@ -314,16 +314,7 @@ public sealed partial class UzzuTunerHost : ITunerHost, IConfigurableTunerHost
     {
         var config = UzzuPlugin.Instance?.Configuration
             ?? throw new InvalidOperationException("The Uzzu TV plugin has not been initialized.");
-        bool changed;
-        try
-        {
-            changed = _client.Configure(config.Email, config.Password, config.BaseUrl);
-        }
-        catch (InvalidOperationException ex)
-        {
-            _logger.LogError(ex, "Invalid Uzzu TV plugin configuration; fix the base URL in the plugin settings");
-            throw;
-        }
+        var changed = _client.Configure(config.Email, config.Password);
         var cacheHours = Math.Clamp(config.CacheHours, 1, 24);
         var liveTvOptions = _configuration.GetConfiguration("livetv") as LiveTvOptions;
         var configuredHost = liveTvOptions?.TunerHosts.FirstOrDefault(host =>

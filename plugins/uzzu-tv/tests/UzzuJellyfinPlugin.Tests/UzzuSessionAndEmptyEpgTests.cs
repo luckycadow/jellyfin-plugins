@@ -293,7 +293,7 @@ public sealed class UzzuSessionAndEmptyEpgTests
     {
         var httpClient = new HttpClient(handler);
         var client = new UzzuClient(httpClient, httpClient, NullLogger<UzzuClient>.Instance);
-        client.Configure("person@example.test", "test-pass", "https://uzzu.tv/beta/");
+        client.Configure("person@example.test", "test-pass");
         return client;
     }
 
