@@ -23,7 +23,8 @@ test('buildReleaseNotes includes the release changelog and repository installati
     const metadata = await loadBuildYaml(new URL('../plugins/uzzu-tv/build.yaml', import.meta.url));
     const notes = buildReleaseNotes(metadata, metadata.version, 'luckycadow/jellyfin-plugins');
     assert.match(notes, /## Changes/);
-    assert.match(notes, /First public release/);
+    const expectedEntry = extractChangelogEntry(metadata.changelog, metadata.version);
+    assert.ok(notes.includes(`## Changes\n\n${expectedEntry}\n\n## Install`));
     assert.match(notes, /raw\.githubusercontent\.com\/luckycadow\/jellyfin-plugins\/main\/manifest\.json/);
     assert.match(notes, /pre-public build/);
     assert.doesNotMatch(notes, /## Changes[\s\S]*1\.1\.0\.0:/);
