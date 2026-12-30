@@ -51,7 +51,7 @@ If you used a pre-public build with a different plugin ID, remove that old plugi
 ## Configuration
 
 1. Open the **Uzzu-TV** plugin configuration page as a Jellyfin administrator.
-2. Enter your uzzu.tv email and password, leave the default HTTPS base URL (`https://uzzu.tv/beta/`), and click **Save**. The Base URL should stay at the uzzu.tv default; only HTTPS URLs on `uzzu.tv` or its subdomains are accepted. The plugin registers the tuner and guide provider automatically; do not add them separately.
+2. Enter your uzzu.tv email and password and click **Save**. The plugin registers the tuner and guide provider automatically; do not add them separately.
 3. Check **Dashboard → Live TV** for one Uzzu TV tuner and one Uzzu TV guide provider, then run **Refresh Guide** in **Dashboard → Scheduled Tasks**.
 4. Open **Live TV → Guide** and play a standard channel with current listings.
 

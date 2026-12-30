@@ -59,8 +59,16 @@ test('parseBuildYaml rejects duplicate top-level keys', () => {
 });
 
 test('upsertManifestVersion sorts versions descending numerically and replaces matching versions idempotently', async () => {
-    const manifest = JSON.parse(await readFile(new URL('manifest.json', REPO_ROOT), 'utf8'));
     const buildYaml = await loadBuildYaml(new URL('plugins/uzzu-tv/build.yaml', REPO_ROOT));
+    const manifest = [{
+        guid: buildYaml.guid,
+        name: buildYaml.name,
+        description: buildYaml.description,
+        overview: buildYaml.overview,
+        owner: buildYaml.owner,
+        category: buildYaml.category,
+        versions: []
+    }];
     const originalSnapshot = structuredClone(manifest);
 
     const first = upsertManifestVersion(manifest, buildYaml, {

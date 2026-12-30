@@ -559,7 +559,7 @@ public sealed class UzzuListingsProvider : IListingsProvider
         {
             var config = _getConfiguration()
                 ?? throw new InvalidOperationException("The Uzzu TV plugin has not been initialized.");
-            var credentialsChanged = _client.Configure(config.Email, config.Password, config.BaseUrl);
+            var credentialsChanged = _client.Configure(config.Email, config.Password);
             var cacheHours = GetCacheHours();
             if (credentialsChanged || _configuredCacheHours != cacheHours)
             {

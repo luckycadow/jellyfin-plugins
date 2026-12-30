@@ -31,7 +31,7 @@ public sealed partial class UzzuClient
     private readonly object _authStateLock = new();
     private string _email = string.Empty;
     private string _password = string.Empty;
-    private Uri _baseUri = new("https://uzzu.tv/beta/");
+    private static readonly Uri BaseUri = new("https://uzzu.tv/beta/");
     private bool _authenticated;
     private int _authGeneration;
     private Uri? _cachedPlaylistUri;
@@ -47,30 +47,16 @@ public sealed partial class UzzuClient
     }
 
     /// <summary>
-    /// Configures credentials and the beta site URL.
+    /// Configures account credentials.
     /// </summary>
-    public bool Configure(string email, string password, string baseUrl)
+    public bool Configure(string email, string password)
     {
-        var normalizedUrl = string.IsNullOrWhiteSpace(baseUrl) ? "https://uzzu.tv/beta/" : baseUrl.Trim();
-        if (!Uri.TryCreate(normalizedUrl, UriKind.Absolute, out var baseUri)
-            || baseUri.Scheme != Uri.UriSchemeHttps
-            || (!baseUri.Host.Equals("uzzu.tv", StringComparison.OrdinalIgnoreCase)
-                && !baseUri.Host.EndsWith(".uzzu.tv", StringComparison.OrdinalIgnoreCase))
-            || baseUri.UserInfo.Length != 0 || baseUri.Query.Length != 0 || baseUri.Fragment.Length != 0)
-        {
-            throw new ArgumentException(
-                "Base URL must be an absolute HTTPS URL on uzzu.tv or a uzzu.tv subdomain, without credentials, query, or fragment.",
-                nameof(baseUrl));
-        }
-
         var normalizedEmail = email?.Trim() ?? string.Empty;
         var normalizedPassword = password ?? string.Empty;
-        var newBaseUri = new Uri(baseUri.AbsoluteUri.TrimEnd('/') + "/", UriKind.Absolute);
         lock (_authStateLock)
         {
             var changed = !string.Equals(_email, normalizedEmail, StringComparison.Ordinal)
-                || !string.Equals(_password, normalizedPassword, StringComparison.Ordinal)
-                || _baseUri != newBaseUri;
+                || !string.Equals(_password, normalizedPassword, StringComparison.Ordinal);
             if (changed)
             {
                 _authGeneration++;
@@ -80,7 +66,6 @@ public sealed partial class UzzuClient
 
             _email = normalizedEmail;
             _password = normalizedPassword;
-            _baseUri = newBaseUri;
             return changed;
         }
     }
@@ -123,7 +108,7 @@ public sealed partial class UzzuClient
             }
         }
 
-        var playlistPageUri = new Uri(_baseUri, "/billing/misc/gamehog");
+        var playlistPageUri = new Uri(BaseUri, "/billing/misc/gamehog");
         for (var attempt = 0; attempt < 2; attempt++)
         {
             if (attempt > 0)
@@ -250,7 +235,7 @@ public sealed partial class UzzuClient
         for (var attempt = 0; attempt < 2; attempt++)
         {
             var authGeneration = await EnsureAuthenticatedAsync(cancellationToken).ConfigureAwait(false);
-            using var response = await _httpClient.GetAsync(new Uri(_baseUri, relativePath), cancellationToken).ConfigureAwait(false);
+            using var response = await _httpClient.GetAsync(new Uri(BaseUri, relativePath), cancellationToken).ConfigureAwait(false);
             if ((response.StatusCode == HttpStatusCode.Unauthorized || response.StatusCode == HttpStatusCode.Forbidden) && attempt == 0)
             {
                 InvalidateAuthentication(authGeneration);
@@ -278,7 +263,7 @@ public sealed partial class UzzuClient
             }
             catch (JsonException ex)
             {
-                throw new InvalidOperationException("Uzzu returned an invalid API response. Verify the base URL and account access.", ex);
+                throw new InvalidOperationException("Uzzu returned an invalid API response. Verify account access.", ex);
             }
         }
 
@@ -319,7 +304,6 @@ public sealed partial class UzzuClient
 
     private async Task<int> EnsureAuthenticatedAsync(CancellationToken cancellationToken)
     {
-        Uri baseUri;
         lock (_authStateLock)
         {
             if (string.IsNullOrWhiteSpace(_email) || string.IsNullOrEmpty(_password))
@@ -331,14 +315,12 @@ public sealed partial class UzzuClient
             {
                 return _authGeneration;
             }
-
-            baseUri = _baseUri;
         }
 
         // aMember login is at the domain root (/billing/login), not under
         // the /beta/ API prefix.  The /beta/ path triggers a protect-layer
         // redirect that breaks the login POST with a 301/302 response.
-        var rootUri = new Uri(baseUri, "/");
+        var rootUri = new Uri(BaseUri, "/");
         var loginUri = new Uri(rootUri, "billing/login");
 
         await _authenticationLock.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -402,7 +384,7 @@ public sealed partial class UzzuClient
 
             // The shared cookie jar retains Set-Cookie even when we don't visit
             // the member page. Only the protected API confirms authentication.
-            using var validationResponse = await _httpClient.GetAsync(new Uri(_baseUri, "?api=channels"), cancellationToken).ConfigureAwait(false);
+            using var validationResponse = await _httpClient.GetAsync(new Uri(BaseUri, "?api=channels"), cancellationToken).ConfigureAwait(false);
             EnsureSuccess(validationResponse, "session validation");
             var validationJson = await validationResponse.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
             try
