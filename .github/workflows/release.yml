@@ -1,0 +1,67 @@
+name: Release plugin
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: >-
+      github.event.repository.private == false &&
+      (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout triggering commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Discover plugins needing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAN_PATH: ${{ runner.temp }}/release-plan.json
+        shell: bash
+        run: python3 scripts/release.py discover --plan "$PLAN_PATH"
+
+      - name: Set up .NET 10
+        if: env.HAS_PENDING == 'true'
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Run tests
+        if: env.HAS_PENDING == 'true'
+        env:
+          VSTEST_ARTIFACTS_DIRECTORY: ${{ runner.temp }}/TestResults
+        shell: bash
+        run: |
+          shopt -s nullglob
+          test_files=(scripts/*.test.mjs plugins/*/tests/*.test.mjs)
+          node --test "${test_files[@]}"
+          python3 scripts/release-workflow.test.py
+          dotnet test JellyfinPlugins.sln --configuration Release --nologo
+
+      - name: Release and verify plugins
+        if: env.HAS_ITEMS == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          IS_PRIVATE: ${{ github.event.repository.private }}
+          PLAN_PATH: ${{ runner.temp }}/release-plan.json
+        shell: bash
+        run: python3 scripts/release.py apply --plan "$PLAN_PATH"

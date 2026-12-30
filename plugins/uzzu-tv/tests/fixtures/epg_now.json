@@ -1,0 +1,34 @@
+{
+  "101": {
+    "now": {
+      "title": "Example Pregame Show",
+      "description": "Synthetic fixture description for a pregame program used only in offline tests.",
+      "category": "Sports",
+      "start": "2030-01-06T18:00:00+00:00",
+      "end": "2030-01-06T21:30:00+00:00"
+    },
+    "next": {
+      "title": "Example Postgame Show",
+      "description": "Synthetic fixture description for a postgame program used only in offline tests.",
+      "category": "Sports",
+      "start": "2030-01-06T21:30:00+00:00",
+      "end": "2030-01-07T00:30:00+00:00"
+    }
+  },
+  "102": {
+    "now": {
+      "title": "Example Sports Roundup",
+      "description": "Synthetic fixture description for a sports roundup used only in offline tests.",
+      "category": "Sports",
+      "start": "2030-01-06T18:00:00+00:00",
+      "end": "2030-01-07T00:30:00+00:00"
+    },
+    "next": {
+      "title": "Example Late Night Sports",
+      "description": "Synthetic fixture description for a late-night program used only in offline tests.",
+      "category": "Sports",
+      "start": "2030-01-07T00:30:00+00:00",
+      "end": "2030-01-07T05:00:00+00:00"
+    }
+  }
+}
