@@ -427,7 +427,16 @@ def apply_item(root_dir, main_sha, item, *, repository, runner_temp, is_private,
             git(manifest_dir, "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
             git(manifest_dir, "add", "manifest.json")
             git(manifest_dir, "commit", "-m", f"chore(manifest): release {slug} {version}")
-            git(manifest_dir, "push", "origin", "HEAD:main")
+            changed_files = [
+                line for line in git(manifest_dir, "diff-tree", "--no-commit-id", "--name-only", "-r", "HEAD").splitlines()
+                if line
+            ]
+            if changed_files != ["manifest.json"]:
+                raise ReleaseError(
+                    f"Refusing to push non-manifest changes from release workflow: {changed_files}"
+                )
+            push_target = os.environ.get("MANIFEST_PUSH_URL") or "origin"
+            git(manifest_dir, "push", push_target, "HEAD:main")
         elif diff.returncode == 0:
             print(f"Manifest already up to date for {slug} {version}; skipping commit.")
         else:
