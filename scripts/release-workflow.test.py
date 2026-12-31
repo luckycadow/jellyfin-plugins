@@ -840,5 +840,22 @@ done
         self.assertIn("Tag wrong-tag does not match version 0.1.0.0", res.stderr)
 
 
+    def test_manifest_push_uses_manifest_push_url_override(self):
+        # Mirror origin to a second bare repo and verify MANIFEST_PUSH_URL pushes there
+        # instead of origin, touching only manifest.json.
+        alt_remote = self.root / "alt-remote.git"
+        release.run(["git", "clone", "--bare", str(self.origin), str(alt_remote)])
+        plan = self.write_plan([self.item()])
+        self.apply_plan(plan, env=self.environment(MANIFEST_PUSH_URL=str(alt_remote)))
+
+        alt_head = git(alt_remote, "rev-parse", "refs/heads/main")
+        origin_head = git(self.origin, "rev-parse", "refs/heads/main")
+        self.assertNotEqual(alt_head, origin_head)
+        changed = git(alt_remote, "diff-tree", "--no-commit-id", "--name-only", "-r", alt_head).splitlines()
+        self.assertEqual(changed, ["manifest.json"])
+        pushed_manifest = json.loads(git(alt_remote, "show", f"{alt_head}:manifest.json"))
+        self.assertEqual(pushed_manifest[0]["versions"][0]["version"], "0.1.0.0")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

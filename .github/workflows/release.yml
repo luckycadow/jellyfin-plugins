@@ -18,6 +18,7 @@ jobs:
     if: >-
       github.event.repository.private == false &&
       (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')
+    environment: release
     runs-on: ubuntu-latest
     steps:
       - name: Checkout triggering commit
@@ -63,5 +64,26 @@ jobs:
           REPOSITORY: ${{ github.repository }}
           IS_PRIVATE: ${{ github.event.repository.private }}
           PLAN_PATH: ${{ runner.temp }}/release-plan.json
+          MANIFEST_DEPLOY_KEY: ${{ secrets.MANIFEST_DEPLOY_KEY }}
         shell: bash
-        run: python3 scripts/release.py apply --plan "$PLAN_PATH"
+        run: |
+          set -euo pipefail
+          KEY_FILE=""
+          KNOWN_HOSTS=""
+          cleanup() {
+            rm -f "$KEY_FILE" "$KNOWN_HOSTS"
+          }
+          trap cleanup EXIT
+          if [[ -n "${MANIFEST_DEPLOY_KEY:-}" ]]; then
+            KEY_FILE="$(mktemp "$RUNNER_TEMP/manifest-deploy-key.XXXXXX")"
+            KNOWN_HOSTS="$(mktemp "$RUNNER_TEMP/github-known-hosts.XXXXXX")"
+            chmod 600 "$KEY_FILE" "$KNOWN_HOSTS"
+            printf '%s\n' "$MANIFEST_DEPLOY_KEY" > "$KEY_FILE"
+            printf '%s\n' 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$KNOWN_HOSTS"
+            export GIT_SSH_COMMAND="ssh -i $KEY_FILE -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$KNOWN_HOSTS"
+            export MANIFEST_PUSH_URL="git@github.com:${REPOSITORY}.git"
+          elif [[ "${HAS_PENDING:-false}" == "true" ]]; then
+            echo "MANIFEST_DEPLOY_KEY secret is required in the release environment to push manifest.json." >&2
+            exit 1
+          fi
+          python3 scripts/release.py apply --plan "$PLAN_PATH"
