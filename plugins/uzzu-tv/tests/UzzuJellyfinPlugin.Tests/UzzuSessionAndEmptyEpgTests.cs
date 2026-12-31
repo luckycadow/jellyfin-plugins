@@ -275,6 +275,79 @@ public sealed class UzzuSessionAndEmptyEpgTests
     }
 
     [Fact]
+    public async Task GetChannelsReauthenticatesOn302Redirect()
+    {
+        var redirectOnce = false;
+        var handler = new StubHandler(
+            channels: () =>
+            {
+                if (redirectOnce)
+                {
+                    redirectOnce = false;
+                    return Task.FromResult(Redirect("http://uzzu.tv/billing/protect/new-rewrite?f=1&token=secret"));
+                }
+
+                return Task.FromResult(Json(ChannelsJson));
+            });
+        var client = CreateClient(handler);
+
+        _ = await client.GetChannelsAsync(CancellationToken.None);
+        Assert.Equal(1, handler.LoginPostCount);
+
+        redirectOnce = true;
+        var channels = await client.GetChannelsAsync(CancellationToken.None);
+
+        Assert.Equal(2, channels.Count);
+        Assert.Equal(2, handler.LoginPostCount);
+    }
+
+    [Fact]
+    public async Task GetChannelsThrowsWithSafeRedirectTargetWhenStill302AfterReauthentication()
+    {
+        var alwaysRedirect = false;
+        var handler = new StubHandler(
+            channels: () => Task.FromResult(alwaysRedirect
+                ? Redirect("http://uzzu.tv/billing/login?secret=should-not-appear#frag")
+                : Json(ChannelsJson)));
+        var client = CreateClient(handler);
+
+        _ = await client.GetChannelsAsync(CancellationToken.None);
+
+        alwaysRedirect = true;
+        var ex = await Assert.ThrowsAsync<HttpRequestException>(() => client.GetChannelsAsync(CancellationToken.None));
+
+        Assert.Equal(HttpStatusCode.Found, ex.StatusCode);
+        Assert.Contains("http://uzzu.tv/billing/login", ex.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("should-not-appear", ex.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("frag", ex.Message, StringComparison.Ordinal);
+        Assert.Equal(2, handler.LoginPostCount);
+    }
+
+    [Fact]
+    public async Task GetPlayableChannelsReauthenticatesOn302Redirect()
+    {
+        var playlistCalls = 0;
+        var handler = new StubHandler(
+            playlistPage: () =>
+            {
+                playlistCalls++;
+                return Task.FromResult(playlistCalls == 1
+                    ? Redirect("http://uzzu.tv/billing/login?token=secret")
+                    : Html(PlaylistPageHtml));
+            });
+        var client = CreateClient(handler);
+
+        _ = await client.GetChannelsAsync(CancellationToken.None);
+        Assert.Equal(1, handler.LoginPostCount);
+
+        var channels = await client.GetPlayableChannelsAsync(CancellationToken.None);
+
+        Assert.Single(channels);
+        Assert.Equal(2, handler.LoginPostCount);
+        Assert.Equal(2, playlistCalls);
+    }
+
+    [Fact]
     public async Task EmptyGamesPayloadDoesNotTriggerReauthentication()
     {
         var handler = new StubHandler(games: () => Task.FromResult(Json("""{"data":[]}""")));
@@ -319,6 +392,13 @@ public sealed class UzzuSessionAndEmptyEpgTests
     {
         Content = new StringContent(content, Encoding.UTF8, "text/html")
     };
+
+    private static HttpResponseMessage Redirect(string location)
+    {
+        var response = new HttpResponseMessage(HttpStatusCode.Found);
+        response.Headers.Location = new Uri(location, UriKind.RelativeOrAbsolute);
+        return response;
+    }
 
     private sealed class StubHandler : HttpMessageHandler
     {
