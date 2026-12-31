@@ -117,9 +117,9 @@ public sealed partial class UzzuClient
             }
 
             using var pageResponse = await _httpClient.GetAsync(playlistPageUri, cancellationToken).ConfigureAwait(false);
-            if ((pageResponse.StatusCode == HttpStatusCode.Unauthorized || pageResponse.StatusCode == HttpStatusCode.Forbidden) && attempt == 0)
+            if (IsSessionExpiredResponse(pageResponse) && attempt == 0)
             {
-                _logger.LogDebug("Uzzu returned HTTP {StatusCode} during playlist discovery; refreshing the session", (int)pageResponse.StatusCode);
+                LogSessionRefresh(pageResponse, "playlist discovery");
                 InvalidateAuthentication(authGeneration);
                 continue;
             }
@@ -236,10 +236,19 @@ public sealed partial class UzzuClient
         {
             var authGeneration = await EnsureAuthenticatedAsync(cancellationToken).ConfigureAwait(false);
             using var response = await _httpClient.GetAsync(new Uri(BaseUri, relativePath), cancellationToken).ConfigureAwait(false);
-            if ((response.StatusCode == HttpStatusCode.Unauthorized || response.StatusCode == HttpStatusCode.Forbidden) && attempt == 0)
+            if (IsSessionExpiredResponse(response) && attempt == 0)
             {
+                LogSessionRefresh(response, relativePath);
                 InvalidateAuthentication(authGeneration);
                 continue;
+            }
+
+            if (IsRedirect(response))
+            {
+                throw new HttpRequestException(
+                    $"Uzzu TV request for {relativePath} returned HTTP {(int)response.StatusCode} redirecting to {FormatRedirectTarget(response)}.",
+                    null,
+                    response.StatusCode);
             }
 
             response.EnsureSuccessStatusCode();
@@ -417,8 +426,61 @@ public sealed partial class UzzuClient
         }
     }
 
+    private static bool IsRedirect(HttpResponseMessage response) =>
+        (int)response.StatusCode is >= 300 and < 400;
+
+    private static bool IsSessionExpiredResponse(HttpResponseMessage response) =>
+        response.StatusCode == HttpStatusCode.Unauthorized
+        || response.StatusCode == HttpStatusCode.Forbidden
+        || IsRedirect(response);
+
+    private void LogSessionRefresh(HttpResponseMessage response, string stage)
+    {
+        if (IsRedirect(response))
+        {
+            _logger.LogInformation(
+                "Uzzu returned HTTP {StatusCode} redirecting to {Target} for {Stage}; refreshing the session",
+                (int)response.StatusCode,
+                FormatRedirectTarget(response),
+                stage);
+        }
+        else
+        {
+            _logger.LogDebug(
+                "Uzzu returned HTTP {StatusCode} for {Stage}; refreshing the session",
+                (int)response.StatusCode,
+                stage);
+        }
+    }
+
+    private static string FormatRedirectTarget(HttpResponseMessage response)
+    {
+        var location = response.Headers.Location;
+        if (location is null)
+        {
+            return "(no Location header)";
+        }
+
+        if (location.IsAbsoluteUri)
+        {
+            return $"{location.Scheme}://{location.Host}{location.AbsolutePath}";
+        }
+
+        var raw = location.OriginalString;
+        var cutIndex = raw.IndexOfAny(['?', '#']);
+        return cutIndex >= 0 ? raw[..cutIndex] : raw;
+    }
+
     private static void EnsureSuccess(HttpResponseMessage response, string stage)
     {
+        if (IsRedirect(response))
+        {
+            throw new HttpRequestException(
+                $"Uzzu TV {stage} returned HTTP {(int)response.StatusCode} redirecting to {FormatRedirectTarget(response)}.",
+                null,
+                response.StatusCode);
+        }
+
         if (!response.IsSuccessStatusCode)
         {
             throw new HttpRequestException($"Uzzu TV {stage} returned HTTP {(int)response.StatusCode}.", null, response.StatusCode);
